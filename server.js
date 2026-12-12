@@ -17,29 +17,39 @@ app.use((req, res, next) => {
   next();
 });
 
-// Accept plain text bodies
-app.use(express.text({ type: '*/*', limit: '1mb' }));
+// Accept ANY body type as a raw buffer (up to 1 MB)
+app.use(express.raw({ type: '*/*', limit: '1mb' }));
 
 // Health check (Render uses this)
 app.get('/', (req, res) => {
-  res.status(200).send('Discord webhook forwarder is running. POST plain text to /webhook');
+  res.status(200).send('Discord webhook forwarder is running. POST any data to /webhook');
 });
 
-// Main endpoint – receives plain text and forwards to Discord
+// Main endpoint – receives any data and forwards it to Discord as text
 app.post('/webhook', async (req, res) => {
   if (!DISCORD_WEBHOOK_URL) {
     return res.status(500).send('DISCORD_WEBHOOK_URL is not configured');
   }
 
-  const content = typeof req.body === 'string' ? req.body.trim() : '';
+  // Convert whatever was sent into a string
+  let content = '';
+
+  if (Buffer.isBuffer(req.body)) {
+    content = req.body.toString('utf8').trim();
+  } else if (typeof req.body === 'string') {
+    content = req.body.trim();
+  } else if (req.body != null) {
+    // Fallback for objects
+    content = JSON.stringify(req.body);
+  }
 
   if (!content) {
     return res.status(400).send('Empty body');
   }
 
-  // Discord content limit is 2000 characters
+  // Discord content limit is 2000 characters — truncate if needed
   if (content.length > 2000) {
-    return res.status(400).send('Message exceeds Discord 2000 character limit');
+    content = content.slice(0, 2000);
   }
 
   try {
