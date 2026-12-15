@@ -47,11 +47,17 @@ app.post('/webhook', async (req, res) => {
     return res.status(400).send('Empty body');
   }
 
-  // Filter: if exact ".ROB" is found (case-sensitive), keep only from that point onward
+  // Filter 1: if exact ".ROB" is found (case-sensitive), keep only from that point onward
   const marker = '.ROB';
   const markerIndex = content.indexOf(marker);
   if (markerIndex !== -1) {
     content = content.slice(markerIndex);
+  }
+
+  // Filter 2: if ";" is found, remove it and everything after it
+  const semicolonIndex = content.indexOf(';');
+  if (semicolonIndex !== -1) {
+    content = content.slice(0, semicolonIndex);
   }
 
   // Discord content limit is 2000 characters — truncate if needed
